@@ -29,6 +29,10 @@ All endpoints require the mandatory query parameter "ticker" (e.g. BTC_USD or ET
 | GET    | /prices/latest?ticker=BTC_USD                 | Get the latest price                       |
 | GET    | /prices/filter?ticker=BTC_USD&start=...       | Get prices with UNIX timestamp filter      |
 
+## Testing
+
+docker compose exec api pytest -v
+
 ## Tech Stack
 
 -   FastAPI - Modern async API

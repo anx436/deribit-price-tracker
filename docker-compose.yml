@@ -8,6 +8,7 @@ services:
       POSTGRES_PASSWORD: pass
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./init-scripts:/docker-entrypoint-initdb.d # used for running tests
     ports:
       - "5432:5432"
     healthcheck:
@@ -15,7 +16,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
-      start_period: 40s  # <-- THE FIX: Grace period for first-time setup
+      start_period: 40s
 
   rabbitmq:
     image: rabbitmq:3-management-alpine
@@ -28,7 +29,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
-      start_period: 30s  # <-- THE FIX: Grace period for RabbitMQ boot
+      start_period: 30s  # Grace period for RabbitMQ boot
 
   api:
     build: .

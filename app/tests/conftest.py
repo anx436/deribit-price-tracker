@@ -6,18 +6,18 @@ from fastapi.testclient import TestClient
 
 from app.core.database import Base, get_db
 from app.main import app
-from app.models.price import Price
 
 os.environ["TESTING"] = "true"
 
+# Point to the Postgres test database we created
+TEST_DATABASE_URL = "postgresql+psycopg://user:pass@db:5432/deribit_test"
+
 @pytest.fixture(scope="function")
 def test_db():
-    """Fast in-memory SQLite (thread-safe for TestClient)"""
-    engine = create_engine(
-        "sqlite:///:memory:",
-        echo=False,
-        connect_args={"check_same_thread": False}
-    )
+    """Connect to Postgres test database"""
+    engine = create_engine(TEST_DATABASE_URL, echo=False)
+    
+    # Create all tables for the test
     Base.metadata.create_all(bind=engine)
     
     TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
@@ -26,13 +26,17 @@ def test_db():
     yield db
     
     db.close()
+    
+    # Drop all tables after the test
     Base.metadata.drop_all(bind=engine)
+    engine.dispose()
 
 @pytest.fixture
 def client(test_db):
     """TestClient with DB override"""
     def override_get_db():
         yield test_db
+    
     app.dependency_overrides[get_db] = override_get_db
     
     with TestClient(app) as c:
