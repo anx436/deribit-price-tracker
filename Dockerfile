@@ -2,15 +2,15 @@ FROM python:3.10-slim-trixie
 
 WORKDIR /app
 
+# Install dependencies first (to cache the Docker layer)
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
+# Copy the rest of the application
 COPY . .
-
-# Make the startup script executable
-RUN chmod +x start.sh
 
 EXPOSE 8000
 
-# This runs our start.sh when the container starts
-CMD ["./start.sh"]
+# Default command runs the API 
+# (This gets overridden by docker-compose for the worker and beat services)
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

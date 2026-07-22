@@ -10,17 +10,68 @@ services:
       - postgres_data:/var/lib/postgresql/data
     ports:
       - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d deribit"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 40s  # <-- THE FIX: Grace period for first-time setup
 
-  app:
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    restart: always
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 30s  # <-- THE FIX: Grace period for RabbitMQ boot
+
+  api:
     build: .
     restart: always
     depends_on:
-      - db
-    network_mode: host
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
     environment:
-      - DATABASE_URL=postgresql+psycopg://user:pass@127.0.0.1:5432/deribit
-      - RABBITMQ_URL=amqp://guest:guest@127.0.0.1:5672//
-    command: ./start.sh
+      - DATABASE_URL=postgresql+psycopg://user:pass@db:5432/deribit
+      - RABBITMQ_URL=amqp://guest:guest@rabbitmq:5672//
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+
+  worker:
+    build: .
+    restart: always
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      - DATABASE_URL=postgresql+psycopg://user:pass@db:5432/deribit
+      - RABBITMQ_URL=amqp://guest:guest@rabbitmq:5672//
+      - C_FORCE_ROOT=1  # Silences the superuser warning
+    command: celery -A app.celery_app worker --loglevel=info
+
+  beat:
+    build: .
+    restart: always
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      - DATABASE_URL=postgresql+psycopg://user:pass@db:5432/deribit
+      - RABBITMQ_URL=amqp://guest:guest@rabbitmq:5672//
+      - C_FORCE_ROOT=1
+    command: celery -A app.celery_app beat --loglevel=info
 
 volumes:
   postgres_data:
