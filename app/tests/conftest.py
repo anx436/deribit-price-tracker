@@ -9,7 +9,7 @@ from app.main import app
 
 os.environ["TESTING"] = "true"
 
-# Point to the Postgres test database we created
+# Point to the Postgres test database
 TEST_DATABASE_URL = "postgresql+psycopg://user:pass@db:5432/deribit_test"
 
 @pytest.fixture(scope="function")
